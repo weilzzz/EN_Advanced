@@ -7,6 +7,7 @@ import type {
   LeaderboardEntry,
   PracticeAttempt,
   PracticeAttemptInput,
+  RegisterUserInput,
   ReviewItem,
   TodaySummary,
   WordProgress,
@@ -152,6 +153,33 @@ export async function upsertDemoUser(user: ApiUser) {
 
     data.users.push(user);
     return user;
+  });
+}
+
+export async function findUserByEmail(email: string) {
+  const data = await readData();
+  const normalizedEmail = email.trim().toLowerCase();
+
+  return data.users.find((user) => user.email.toLowerCase() === normalizedEmail) ?? null;
+}
+
+export async function createRegisteredUser(input: RegisterUserInput) {
+  return updateData((data) => {
+    const normalizedEmail = input.email.trim().toLowerCase();
+    const existing = data.users.find((user) => user.email.toLowerCase() === normalizedEmail);
+
+    if (existing) {
+      return { user: existing, created: false };
+    }
+
+    const user: ApiUser = {
+      id: input.id,
+      displayName: input.displayName.trim(),
+      email: normalizedEmail,
+    };
+
+    data.users.push(user);
+    return { user, created: true };
   });
 }
 

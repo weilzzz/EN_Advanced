@@ -1,7 +1,9 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import {
+  createRegisteredUser,
   createPracticeAttempt,
+  findUserByEmail,
   getLeaderboard,
   getReviewItems,
   getTodayReport,
@@ -64,6 +66,15 @@ function validateAttempt(input: PracticeAttemptInput) {
   return null;
 }
 
+function isValidEmail(email: string) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+
+function readStringField(input: Record<string, unknown>, field: string) {
+  const value = input[field];
+  return typeof value === 'string' ? value.trim() : '';
+}
+
 function calculatePracticePoints(input: PracticeAttemptInput) {
   const durationPoints = Math.min(Math.ceil((input.durationSeconds ?? 0) / 30), 20);
   const pronunciationPoints = Math.round((input.pronunciationScore ?? 0) / 5);
@@ -103,6 +114,72 @@ async function route(req: IncomingMessage, res: ServerResponse) {
   if (req.method === 'POST' && url.pathname === '/api/demo-login') {
     const user = await upsertDemoUser(demoUser);
     sendJson(res, 200, { user, persisted: true });
+    return;
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/login') {
+    let input: Record<string, unknown>;
+
+    try {
+      input = await readJson<Record<string, unknown>>(req);
+    } catch {
+      sendJson(res, 400, { error: 'Invalid JSON body.' });
+      return;
+    }
+
+    const email = readStringField(input, 'email');
+
+    if (!isValidEmail(email)) {
+      sendJson(res, 400, { error: '请输入有效的邮箱地址。' });
+      return;
+    }
+
+    const user = await findUserByEmail(email);
+
+    if (!user) {
+      sendJson(res, 404, { error: '没有找到这个邮箱，请先注册。' });
+      return;
+    }
+
+    sendJson(res, 200, { user });
+    return;
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/register') {
+    let input: Record<string, unknown>;
+
+    try {
+      input = await readJson<Record<string, unknown>>(req);
+    } catch {
+      sendJson(res, 400, { error: 'Invalid JSON body.' });
+      return;
+    }
+
+    const displayName = readStringField(input, 'displayName');
+    const email = readStringField(input, 'email');
+
+    if (!displayName) {
+      sendJson(res, 400, { error: '请输入昵称。' });
+      return;
+    }
+
+    if (!isValidEmail(email)) {
+      sendJson(res, 400, { error: '请输入有效的邮箱地址。' });
+      return;
+    }
+
+    const result = await createRegisteredUser({
+      id: randomUUID(),
+      displayName,
+      email,
+    });
+
+    if (!result.created) {
+      sendJson(res, 409, { error: '这个邮箱已经注册，请直接登录。' });
+      return;
+    }
+
+    sendJson(res, 201, { user: result.user });
     return;
   }
 

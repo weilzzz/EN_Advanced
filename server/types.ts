@@ -4,6 +4,12 @@ export type ApiUser = {
   email: string;
 };
 
+export type RegisterUserInput = {
+  id: string;
+  displayName: string;
+  email: string;
+};
+
 export type PracticeMode = 'Speak' | 'Repeat' | 'Word';
 
 export type PracticeAttemptInput = {
